@@ -5,6 +5,7 @@ import { error, redirect, fail } from '@sveltejs/kit'
 import * as contributeService from '$lib/services/contributeService'
 import { badgeProgress } from '$lib/badges'
 import stringify from 'json-stable-stringify'
+import { isSwitch2Id } from '$lib/platform'
 import { pruneEmptyValues, generateChangeSummary, isProfileEmpty, EMPTY_ROW_NOTE } from '$lib/utils.js'
 
 /** @type {import('./$types').PageServerLoad} */
@@ -131,6 +132,9 @@ export const actions = {
 			)
 
 			const submittedIds = updatedGroupData.map(g => g.id)
+			if (new Set(submittedIds.map(isSwitch2Id)).size > 1) {
+				return fail(400, { error: 'A Switch 2 title cannot be grouped with a Switch title. They have their own performance and graphics data.' })
+			}
 			let newGroupId = null
 
 			if (currentGroupId && submittedIds.includes(currentGroupId)) {

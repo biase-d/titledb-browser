@@ -1,6 +1,7 @@
 import { games, performanceProfiles, graphicsSettings, gameGroups, youtubeLinks, submissions } from '$lib/db/schema'
 import { desc, eq, sql, inArray, and, or } from 'drizzle-orm'
 import { pickCanonicalTitleId, hasIndexableData } from '$lib/seo'
+import { isSwitch2Id, ownGroupId } from '$lib/platform'
 
 /**
  * Find a single game by ID
@@ -31,7 +32,9 @@ export async function getGameDetails (db, titleId) {
 		return null
 	}
 
-	const { groupId } = game
+	// The group a Switch 2 edition is filed under is never the Switch game's, even
+	// where a group file lists both (see ownGroupId)
+	const groupId = ownGroupId(game.id, game.groupId)
 
 	// The page lists every title sharing this game's name as a sibling, so the
 	// data has to follow the same rule. Data is stored per group ID, and a
@@ -39,7 +42,12 @@ export async function getGameDetails (db, titleId) {
 	// title that has the profiles: its artwork (stored on the title) loaded
 	// while its performance data (stored on the group) came up empty
 	const allTitlesInGroup = await db.query.games.findMany({
-		where: or(eq(games.groupId, groupId), sql`${games.names}[1] = ${game.names[0]}`),
+		where: and(
+			or(eq(games.groupId, groupId), sql`${games.names}[1] = ${game.names[0]}`),
+			// A Switch 2 edition shares its name with the Switch game, but is not a
+			// sibling of it: merging them showed one's graphics on the other's page
+			isSwitch2Id(game.id) ? sql`${games.id} LIKE '04%'` : sql`${games.id} NOT LIKE '04%'`
+		),
 		columns: { id: true, names: true, regions: true, groupId: true }
 	})
 	// Profiles are filed under the folder they were contributed in, which is a
@@ -50,7 +58,7 @@ export async function getGameDetails (db, titleId) {
 	const baseId = (/** @type {string} */ id) => id.substring(0, 13) + '000'
 	const groupIds = [...new Set([
 		groupId,
-		...allTitlesInGroup.flatMap(t => [t.groupId, baseId(t.id)]).filter(Boolean)
+		...allTitlesInGroup.flatMap(t => [ownGroupId(t.id, t.groupId), baseId(t.id)]).filter(Boolean)
 	])]
 
 	const [groupInfo, siblingProfiles, siblingGraphics, siblingLinks, pendingSubmissions] = await Promise.all([
@@ -116,6 +124,7 @@ export async function getGameDetails (db, titleId) {
 
 	const gameData = {
 		...game,
+		groupId,
 		graphics: graphics || null,
 		performanceHistory: [
 			...allPerformanceProfiles.map(p => ({
@@ -192,7 +201,7 @@ export async function getGameWithPerformanceForOg (db, gameId) {
 	const game = await db.query.games.findFirst({ where: eq(games.id, gameId) })
 	if (!game) return null
 
-	const groupId = game.groupId
+	const groupId = ownGroupId(game.id, game.groupId)
 	const [allProfiles, graphics] = await Promise.all([
 		db.query.performanceProfiles.findMany({
 			where: and(eq(performanceProfiles.groupId, groupId), eq(performanceProfiles.status, 'approved'))

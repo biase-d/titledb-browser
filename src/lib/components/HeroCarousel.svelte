@@ -696,8 +696,11 @@
         }
         
         .carousel-slide {
-            /* Tighter side padding, room for controls at the bottom and the cartridge above the text */
-            padding: 10.25rem 1.25rem 4.5rem;
+            /* Tighter side padding, room for controls at the bottom and the cartridge above the text.
+               The cartridge is sized in real millimetres, which are larger on a phone than the
+               default, so the room is worked out from the same figure: its top offset (1.5rem),
+               its height (about 33 mm with the tab beneath it) and a gap before the text */
+            padding: calc(1.5rem + 33 * var(--real-mm, 3.7795px) + 1rem) 1.25rem 4.5rem;
         }
 
         /* Above the text, in the middle, rather than beside it, and inside the panel */

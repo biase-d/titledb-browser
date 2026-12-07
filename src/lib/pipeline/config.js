@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { sql, eq, inArray, notInArray, and } from 'drizzle-orm'
+import { isSwitch2Id } from '../platform.js'
 import { games, performanceProfiles, graphicsSettings, youtubeLinks } from './pipeline.schema.js'
 
 export const DATA_SOURCES = {
@@ -109,7 +110,10 @@ export const DATA_SOURCES = {
     },
     
     upsert: async (db, record) => {
-      const { customGroupId, titleIds } = record
+      const { customGroupId } = record
+      // A group never spans consoles: a Switch 2 edition listed in the Switch
+      // game's group file keeps its own group (and so its own data)
+      const titleIds = record.titleIds.filter(id => isSwitch2Id(id) === isSwitch2Id(customGroupId))
       
       const updatePromises = []
 

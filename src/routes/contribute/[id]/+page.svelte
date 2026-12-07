@@ -447,7 +447,8 @@
 			const res = await fetch(
 				`/api/v1/games/search?q=${encodeURIComponent(groupingSearchInput)}`,
 			)
-			if (res.ok) groupingSearchResults = await res.json()
+			// A group never spans consoles, so the other console's titles are not offered
+			if (res.ok) groupingSearchResults = (await res.json()).filter((/** @type {{ id: string }} */ t) => isSwitch2Id(t.id) === isSwitch2)
 		} catch (e) {
 			console.error('Search failed', e)
 		} finally {
