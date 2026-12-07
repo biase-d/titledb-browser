@@ -19,6 +19,19 @@ export function platformOf (titleId) {
 	return isSwitch2Id(titleId) ? 'switch2' : 'switch'
 }
 
+/**
+ * The group a title's data is read from and written to. A group is a game under
+ * several IDs (regions, re-releases), so it never spans consoles: a Switch 2
+ * edition has its own performance and graphics even when it shares a name with
+ * the Switch game, and a group file that lists both is read as if it did not
+ * list the other console's title. Such a title falls back to its own base ID
+ * @param {string} titleId @param {string | null | undefined} groupId
+ */
+export function ownGroupId (titleId, groupId) {
+	if (groupId && isSwitch2Id(groupId) === isSwitch2Id(titleId)) return groupId
+	return titleId.substring(0, 13) + '000'
+}
+
 /** A value from an address or a prop, made into a platform; anything else is the first Switch @param {unknown} value @returns {Platform} */
 export function asPlatform (value) {
 	return value === 'switch2' ? 'switch2' : 'switch'

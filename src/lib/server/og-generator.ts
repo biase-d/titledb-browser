@@ -120,6 +120,24 @@ function escapeHtml (value: string) {
 		.replace(/'/g, '&#39;')
 }
 
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' }
+
+/**
+ * satori-html builds its tree without decoding entities, so the escapes above
+ * would be drawn literally ("Pon&#39;s Summer"). They only exist to keep a title
+ * from being read as markup, so once parsed the text goes back to what it was.
+ * One pass, so a title that really contains "&lt;" (escaped to "&amp;lt;")
+ * comes back as "&lt;" and not "<"
+ */
+export function decodeText (node: any): any {
+	if (typeof node === 'string') return node.replace(/&(?:lt|gt|quot|#39|amp);/g, e => ENTITIES[e])
+	if (Array.isArray(node)) return node.map(decodeText)
+	if (node && typeof node === 'object' && node.props?.children !== undefined) {
+		return { ...node, props: { ...node.props, children: decodeText(node.props.children) } }
+	}
+	return node
+}
+
 export interface OgData {
 	title: string;
 	publisher: string;
@@ -324,7 +342,7 @@ export async function generateOgImage (data: OgData): Promise<Buffer> {
     </div>
     `
 
-	const svg = await satori(toVdom(htmlString) as any, { width: 1200, height: 630, fonts })
+	const svg = await satori(decodeText(toVdom(htmlString)) as any, { width: 1200, height: 630, fonts })
 
 	const png = new Resvg(svg, {
 		fitTo: { mode: 'width', value: 1200 },

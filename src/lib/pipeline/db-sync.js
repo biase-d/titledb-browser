@@ -186,6 +186,12 @@ async function syncDataType (context) {
   }
 
   if (type === 'groups') {
+    // Memberships recorded before groups stopped spanning consoles (see the groups
+    // source in config.js): put such a title back in its own group
+    await db.update(games)
+      .set({ groupId: sql`substring(${games.id}, 1, 13) || '000'` })
+      .where(sql`(${games.id} LIKE '04%') <> (${games.groupId} LIKE '04%')`)
+
     const allCustomGroupIdsInDb = (await db.selectDistinct({ groupId: games.groupId }).from(games).where(sql`${games.groupId} != substring(${games.id}, 1, 13) || '000'`)).map(g => g.groupId)
 
     for (const customGroupId of allCustomGroupIdsInDb) {
