@@ -6,6 +6,7 @@
     import { createImageSet, proxyImage } from '$lib/image'
     import { preferences } from '$lib/stores/preferences'
     import { getLocalizedName } from '$lib/i18n'
+    import Switch2Pill from '$lib/components/Switch2Pill.svelte'
     import TextHighlight from '$lib/components/TextHighlight.svelte'
     import { extractTheme } from '$lib/utils/theme'
 
@@ -85,6 +86,8 @@
     <div class="main-layout">
         <div class="icon-column">
             <img
+                class:lqip={!!titleData.iconLqip}
+                style:--lqip={titleData.iconLqip ? `url("${titleData.iconLqip}")` : null}
                 src={imageSet?.src || iconUrl}
                 srcset={imageSet?.srcset}
                 alt={titleName}
@@ -99,7 +102,10 @@
                 <h3 class="title-text">
                     <TextHighlight text={titleName} {query} />
                 </h3>
+                {#if $preferences.showTitleIds}
+                <Switch2Pill {id} />
                 <span class="title-id-badge">{id}</span>
+                {/if}
             </div>
 
             <div class="meta-grid">

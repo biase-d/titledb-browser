@@ -75,11 +75,90 @@ export async function ensureSchemas (sqlClient) {
 		)
 	`)
 
+    // These three live only in public - they are people's data, not content, so
+    // they are never swapped with a layer. They are created here rather than
+    // left to the migration because an existing database will not re-run it:
+    // drizzle's journal already marks it applied, which is how production ended
+    // up with them in layer_a alone and answered 500 on /stats, /contribute and
+    // /profile. Ensuring them on every run repairs that without a manual step
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.data_requests (
+			"game_id" TEXT NOT NULL,
+			"user_id" TEXT NOT NULL,
+			"created_at" TIMESTAMPTZ DEFAULT now(),
+			CONSTRAINT "data_requests_game_id_user_id_pk" PRIMARY KEY("game_id","user_id")
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.favorites (
+			"user_id" TEXT NOT NULL,
+			"game_id" TEXT NOT NULL,
+			"created_at" TIMESTAMPTZ DEFAULT now(),
+			CONSTRAINT "favorites_user_id_game_id_pk" PRIMARY KEY("user_id","game_id")
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.user_preferences (
+			"user_id" TEXT PRIMARY KEY NOT NULL,
+			"has_onboarded" INTEGER DEFAULT 0,
+			"preferred_region" TEXT,
+			"featured_game_id" TEXT,
+			"last_updated" TIMESTAMPTZ DEFAULT now()
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.api_tokens (
+			"id" TEXT PRIMARY KEY,
+			"user_id" TEXT NOT NULL,
+			"login" TEXT NOT NULL,
+			"name" TEXT NOT NULL DEFAULT '',
+			"token_hash" TEXT NOT NULL UNIQUE,
+			"display" TEXT NOT NULL,
+			"created_at" TIMESTAMPTZ DEFAULT now(),
+			"last_used_at" TIMESTAMPTZ,
+			"revoked_at" TIMESTAMPTZ
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE INDEX IF NOT EXISTS api_tokens_user_idx
+		ON public.api_tokens ("user_id")
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.favorite_lists (
+			"id" TEXT PRIMARY KEY,
+			"user_id" TEXT NOT NULL,
+			"name" TEXT NOT NULL,
+			"position" INTEGER NOT NULL DEFAULT 0,
+			"created_at" TIMESTAMPTZ DEFAULT now()
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE TABLE IF NOT EXISTS public.favorite_list_items (
+			"list_id" TEXT NOT NULL,
+			"game_id" TEXT NOT NULL,
+			"added_at" TIMESTAMPTZ DEFAULT now(),
+			CONSTRAINT "favorite_list_items_pk" PRIMARY KEY("list_id","game_id")
+		)
+	`)
+
+    await sqlClient.unsafe(`
+		CREATE INDEX IF NOT EXISTS favorite_lists_user_idx
+		ON public.favorite_lists ("user_id")
+	`)
+
     await sqlClient.unsafe(`
 		CREATE INDEX IF NOT EXISTS submissions_pr_number_idx
 		ON public.submissions ("github_pr_number")
 		WHERE "github_pr_number" IS NOT NULL
 	`)
+
+    await createIconLookups(sqlClient)
 
     await sqlClient.unsafe(`
 		CREATE INDEX IF NOT EXISTS submissions_status_idx
@@ -95,6 +174,42 @@ export async function ensureSchemas (sqlClient) {
     }
 
     console.log('[SchemaManager] Schemas and control tables ready.')
+}
+
+const ICON_LOOKUPS_DDL = `
+		CREATE TABLE IF NOT EXISTS public.icon_lookups (
+			"game_id" TEXT PRIMARY KEY,
+			"icon_url" TEXT,
+			"attempts" INTEGER NOT NULL DEFAULT 0,
+			"retry_after" TIMESTAMPTZ,
+			"checked_at" TIMESTAMPTZ NOT NULL DEFAULT now()
+		)
+	`
+
+/**
+ * Icons found on Nintendo's store for titles titledb has none for. Kept in public
+ * so a rebuild of a layer does not lose them; the active_games view lays them over
+ * the layer's own icon_url
+ * @param {import('postgres').Sql} sqlClient
+ */
+async function createIconLookups (sqlClient) {
+    await sqlClient.unsafe(ICON_LOOKUPS_DDL)
+}
+
+/**
+ * What the running site needs for looked-up icons: the table, and active_games laid
+ * over the active layer. A deploy does not run the bootstrap (the sync does), so the
+ * site makes sure of both itself the first time it looks an icon up. Both statements
+ * are idempotent
+ *
+ * Takes a function that runs one statement, so it works with the site's drizzle
+ * connection as well as with the pipeline's raw client
+ * @param {(statement: string) => Promise<any>} run
+ */
+export async function ensureIconStore (run) {
+    await run(ICON_LOOKUPS_DDL)
+    const rows = await run('SELECT active_schema FROM public.schema_state WHERE id = 1')
+    await run(viewSql('active_games', 'games', rows?.[0]?.active_schema || SCHEMA_A))
 }
 
 /**
@@ -255,6 +370,32 @@ const PUBLIC_VIEWS = [
 ]
 
 /**
+ * The SQL of one public view over a layer's table. active_games is the layer's
+ * games with icons found at runtime laid over it. A looked-up icon is only ever
+ * stored for a title with no icon or a dead one, and it is the store's current
+ * answer, so it wins over titledb's; titledb's fills in where there is none
+ * @param {string} view
+ * @param {string} table
+ * @param {string} schema
+ */
+function viewSql (view, table, schema) {
+    if (view === 'active_games') {
+        return `
+			CREATE OR REPLACE VIEW public."active_games" AS
+			SELECT g."id", g."group_id", g."names", g."regions", g."publisher", g."release_date",
+				g."size_in_bytes", COALESCE(l."icon_url", NULLIF(g."icon_url", '')) AS "icon_url",
+				g."banner_url", g."screenshots", g."last_updated"
+			FROM "${schema}"."games" g
+			LEFT JOIN public.icon_lookups l ON l."game_id" = g."id"
+		`
+    }
+    return `
+			CREATE OR REPLACE VIEW public."${view}" AS
+			SELECT * FROM "${schema}"."${table}"
+		`
+}
+
+/**
  * Ensure public views pointing to the active schema exist.
  * Safe to call at startup — idempotent.
  * @param {import('postgres').Sql} sqlClient
@@ -262,10 +403,7 @@ const PUBLIC_VIEWS = [
  */
 export async function ensurePublicViews (sqlClient, activeSchema) {
     for (const { view, table } of PUBLIC_VIEWS) {
-        await sqlClient.unsafe(`
-			CREATE OR REPLACE VIEW public."${view}" AS
-			SELECT * FROM "${activeSchema}"."${table}"
-		`)
+        await sqlClient.unsafe(viewSql(view, table, activeSchema))
     }
 }
 
@@ -298,10 +436,7 @@ export async function swapSchemas (sqlClient, newActiveSchema) {
 
         // Refresh public views to point at the new active schema
         for (const { view, table } of PUBLIC_VIEWS) {
-            await tx.unsafe(`
-				CREATE OR REPLACE VIEW public."${view}" AS
-				SELECT * FROM "${newActiveSchema}"."${table}"
-			`)
+            await tx.unsafe(viewSql(view, table, newActiveSchema))
         }
     })
 

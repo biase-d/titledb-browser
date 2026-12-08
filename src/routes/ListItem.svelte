@@ -2,10 +2,11 @@
   import { browser } from '$app/environment'
   import Icon from '@iconify/svelte'
   import { slide } from 'svelte/transition'
-  import { getRegionLabel } from '$lib/regions'
+  import { getRegionLabel, getRegionLabelShort } from '$lib/regions'
   import { createImageSet, proxyImage } from '$lib/image'
   import { preferences } from '$lib/stores/preferences'
   import { getLocalizedName } from '$lib/i18n'
+  import Switch2Pill from '$lib/components/Switch2Pill.svelte'
   import TextHighlight from '$lib/components/TextHighlight.svelte'
   import { extractTheme } from '$lib/utils/theme'
 
@@ -33,6 +34,7 @@
   let titleName = $derived(getLocalizedName(names, preferredRegion))
 
   let regionLabel = $derived(getRegionLabel(regions))
+  let regionBadge = $derived(getRegionLabelShort(regions))
   let showRegionBadge = $derived(regionLabel && regionLabel !== 'Worldwide')
 
   let performanceInfo = $derived(
@@ -92,6 +94,8 @@
 >
   <div class="icon-wrapper">
     <img
+      class:lqip={!!titleData.iconLqip}
+      style:--lqip={titleData.iconLqip ? `url("${titleData.iconLqip}")` : null}
       src={imageSet?.src || iconUrl || titleData.bannerUrl}
       srcset={imageSet?.srcset}
       alt={`Game icon for ${titleName}${titleData.publisher && titleData.publisher !== 'N/A' ? ` by ${titleData.publisher}` : ''}`}
@@ -115,12 +119,15 @@
     </span>
     <div class="meta-row">
       {#if showRegionBadge}
+        <Switch2Pill {id} />
         <span class="region-badge" title="Available in: {regionLabel}">
           <Icon icon="mdi:earth" width="12" height="12" />
-          <span class="badge-text">{regionLabel}</span>
+          <span class="badge-text">{regionBadge}</span>
         </span>
       {/if}
+      {#if $preferences.showTitleIds}
       <span class="title-id">{id}</span>
+      {/if}
 
       {#if docked.target_fps || handheld.target_fps}
         <div class="perf-inline" aria-hidden="true">

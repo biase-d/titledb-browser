@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Switch Performance">
+  <title>Switch Performance</title>
+  <defs>
+    <linearGradient id="fv-shell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34343b"/>
+      <stop offset="0.5" stop-color="#1b1b20"/>
+      <stop offset="1" stop-color="#0e0e12"/>
+    </linearGradient>
+    <linearGradient id="fv-band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ee2a38"/>
+      <stop offset="1" stop-color="#c3121f"/>
+    </linearGradient>
+    <clipPath id="fv-label"><rect x="11" y="9" width="42" height="38" rx="5"/></clipPath>
+  </defs>
+  <!-- A chibi cartridge: nearly square, soft corners, big simple shapes that hold up at 16px -->
+  <rect x="3" y="2" width="58" height="60" rx="13" fill="url(#fv-shell)"/>
+  <rect x="3.6" y="2.6" width="56.8" height="58.8" rx="12.4" fill="none" stroke="#fff" stroke-opacity="0.14" stroke-width="1.2"/>
+  <rect x="9.6" y="7.6" width="44.8" height="40.8" rx="6.4" fill="#050506"/>
+  <g clip-path="url(#fv-label)">
+    <rect x="11" y="9" width="42" height="38" fill="#f6f6f3"/>
+    <rect x="11" y="9" width="42" height="14" fill="url(#fv-band)"/>
+    <circle cx="32" cy="35" r="8.2" fill="#d3d3dc"/>
+    <circle cx="32" cy="35" r="3.6" fill="#f6f6f3"/>
+  </g>
+  <path d="M25.5 53.2h13L32 59.6z" fill="#fff" fill-opacity="0.22"/>
+</svg>

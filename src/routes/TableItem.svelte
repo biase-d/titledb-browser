@@ -1,8 +1,10 @@
 <script>
     import Icon from '@iconify/svelte'
-    import { getRegionLabel } from '$lib/regions'
+    import { getRegionLabel, getRegionLabelShort } from '$lib/regions'
     import { preferences } from '$lib/stores/preferences'
     import { getLocalizedName } from '$lib/i18n'
+    import { proxyImage } from '$lib/image'
+    import Switch2Pill from '$lib/components/Switch2Pill.svelte'
     import TextHighlight from '$lib/components/TextHighlight.svelte'
 
     let { titleData, query = '' } = $props()
@@ -21,12 +23,13 @@
 
     let titleName = $derived(getLocalizedName(names, preferredRegion))
     let regionLabel = $derived(getRegionLabel(regions))
+    let regionBadge = $derived(getRegionLabelShort(regions))
 </script>
 
 <a href={`/title/${id}`} class="table-row" data-sveltekit-preload-data="tap">
     <div class="col col-icon">
         {#if iconUrl}
-            <img src={iconUrl} alt="" loading="lazy" width="32" height="32" />
+            <img src={proxyImage(iconUrl, 64)} alt="" loading="lazy" width="32" height="32" />
         {:else}
             <div class="no-icon-small">
                 <Icon icon="mdi:image-off" width="16" height="16" />
@@ -40,7 +43,8 @@
         <code>{id}</code>
     </div>
     <div class="col col-region">
-        <span class="region-pill">{regionLabel || 'N/A'}</span>
+        <Switch2Pill {id} />
+        <span class="region-pill" title={regionLabel}>{regionBadge || 'N/A'}</span>
     </div>
     <div class="col col-fps">
         <div class="fps-group">

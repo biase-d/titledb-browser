@@ -1,10 +1,11 @@
 <script>
     import { browser } from '$app/environment'
     import Icon from '@iconify/svelte'
-    import { getRegionLabel } from '$lib/regions'
+    import { getRegionLabel, getRegionLabelShort } from '$lib/regions'
     import { proxyImage } from '$lib/image'
     import { preferences } from '$lib/stores/preferences'
     import { getLocalizedName } from '$lib/i18n'
+    import Switch2Pill from '$lib/components/Switch2Pill.svelte'
     import TextHighlight from '$lib/components/TextHighlight.svelte'
     import { extractTheme } from '$lib/utils/theme'
 
@@ -20,6 +21,7 @@
 
     let titleName = $derived(getLocalizedName(names, preferredRegion))
     let regionLabel = $derived(getRegionLabel(regions))
+    let regionBadge = $derived(getRegionLabelShort(regions))
     let showRegionBadge = $derived(regionLabel && regionLabel !== 'Worldwide')
 
     // --- Theme Extraction State ---
@@ -63,7 +65,7 @@
 >
     <div class="compact-icon">
         {#if iconUrl}
-            <img src={iconUrl} alt="" loading="lazy" width="24" height="24" />
+            <img src={proxyImage(iconUrl, 48)} alt="" loading="lazy" width="24" height="24" />
         {:else}
             <div class="no-icon-small">
                 <Icon icon="mdi:image-off" width="14" height="14" />
@@ -74,9 +76,12 @@
         <TextHighlight text={titleName} {query} />
     </span>
     {#if showRegionBadge}
-        <span class="compact-region" title={regionLabel}>{regionLabel}</span>
+        <Switch2Pill {id} />
+        <span class="compact-region" title={regionLabel}>{regionBadge}</span>
     {/if}
+    {#if $preferences.showTitleIds}
     <span class="compact-id">{id}</span>
+    {/if}
 </a>
 
 <style>
