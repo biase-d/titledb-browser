@@ -475,7 +475,7 @@
 			</div>
 			<div class="code">
 				<div class="code-head"><span>An error</span></div>
-				<pre><code>{`{ "message": "Game not found" }`}</code></pre>
+				<pre><code>{'{ "message": "Game not found" }'}</code></pre>
 			</div>
 		</section>
 

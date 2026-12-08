@@ -14,6 +14,8 @@ import { activeScenes } from '$lib/seasons'
  */
 export function useSeason () {
 	let mounted = $state(false)
+	// `now` is replaced with a fresh Date, never mutated, so a plain Date is right
+	/* eslint-disable svelte/prefer-svelte-reactivity */
 	let now = $state(new Date())
 	let prefs = $state(get(preferences))
 
@@ -21,6 +23,7 @@ export function useSeason () {
 		mounted = true
 		const unsubscribe = preferences.subscribe(value => { prefs = value })
 		const timer = setInterval(() => { now = new Date() }, 10 * 60 * 1000)
+		/* eslint-enable svelte/prefer-svelte-reactivity */
 		return () => { unsubscribe(); clearInterval(timer) }
 	})
 
